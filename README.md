@@ -81,3 +81,11 @@ See [architecture](docs/architecture.md), [adding skills](docs/adding-first-part
 First-party source is MIT licensed; retain file-level notices. External
 dependencies remain under their upstream licenses and are referenced, not
 relicensed or vendored by this repository.
+
+### Project-local Node MCP servers
+
+Run `bin/mcp-install /absolute/path/to/server-name` against a trusted checkout
+with an mcp.mjs entry point and npm lockfile. Review the printed TOML and add
+it once to the intended project's .codex/config.toml. Keep the checkout in
+place. Re-run after dependency updates. npm ci replaces that server's
+node_modules and skips lifecycle scripts. Keep data and credentials outside Git.
