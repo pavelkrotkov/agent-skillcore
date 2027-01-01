@@ -1,6 +1,9 @@
 import time
 from unittest.mock import patch
 
+from x_fixtures import Client, collect, envelope, tweet_entry
+from x_curator import quick_process
+from x_curator.revisions import revision
 from x_retry_fixtures import RetryCase
 from x_curator import leases, quick_store, recovery, review_store
 from x_curator.receipts import digest
@@ -14,13 +17,14 @@ class ReviewedRetryTests(RetryCase):
         for _ in range(2):
             self.next_attempt()
             self.old = self.failed()
-        self.source = patch('x_curator.quick_store.revision', return_value={'preview': 'changed'})
-        self.changed = self.source.start()
-        self.addCleanup(self.source.stop)
-        other = patch('x_curator.reviewed_retry.revision', self.changed)
-        other.start()
-        self.addCleanup(other.stop)
-        self.target = digest(self.changed())
+        self.target = self.refresh('updated')
+
+    def refresh(self, name):
+        entry = tweet_entry('1')
+        entry['content']['itemContent']['tweet_results']['result']['legacy'] = {'full_text': name}
+        body = envelope([{'type': 'TimelineAddEntries', 'entries': [entry]}])
+        collect(self.db, Client([(200, body)]), 'likes', new=True, delay=0)
+        return digest(revision(entry))
 
     def grant(self, extra=0):
         return recovery.grant(self.db, self.client.account, '1', 'reviewed preview', extra,
@@ -45,12 +49,22 @@ class ReviewedRetryTests(RetryCase):
             recovery.grant(self.db, self.client.account, '1', 'stale', 0, ('stale', self.target))
         self.assertEqual(self.db.execute('SELECT count(*) FROM recovery_grants').fetchone()[0], 0)
         self.grant()
-        self.changed.return_value = {'preview': 'different'}
-        with self.assertRaisesRegex(ValueError, 'reviewed technical retry changed'):
-            self.start()
+        self.refresh('different')
+        token = leases.claim(self.db, self.client.account)['token']
+        quick_process.research(self.db, self.root, self.client, token)
+        self.assertEqual(self.db.execute('SELECT state FROM jobs').fetchone()[0], 'needs_action')
         self.assertEqual(self.db.execute('SELECT count(*) FROM quick_checks').fetchone()[0], 3)
 
     def test_ordinary_grant_does_not_authorize_revision_change(self):
         recovery.grant(self.db, self.client.account, '1', 'ordinary')
         with self.assertRaisesRegex(ValueError, 'explicit review required'):
             self.start()
+
+    def test_change_between_reservation_and_capture_stops_before_model(self):
+        self.grant()
+        check = self.start()
+        self.refresh('after reservation')
+        with patch('x_curator.quick_process.runner') as runner:
+            with self.assertRaisesRegex(ValueError, 'captured selection changed'):
+                quick_process.run(self.db, self.root, self.client, check['token'], check)
+            runner.assert_not_called()

@@ -38,17 +38,22 @@ def require_failure(db, key, original, target):
         raise ValueError('latest undecided technical failure required')
 
 
+class RevisionDrift(ValueError):
+    """A reviewed attempt no longer has its exact input."""
+
+
 def check(db, job, identity, target):
-    row = db.execute('''SELECT q.revision,r.replacement,r.evidence FROM quick_retry_failures f
-        JOIN quick_checks q ON q.id=f.check_id LEFT JOIN quick_recoveries r ON r.original=q.id
-        WHERE q.account=? AND q.source=? ORDER BY f.created DESC LIMIT 1''', (job['account'], job['id'])).fetchone()
-    if not row:
+    key = job['account'], job['id']
+    # The incoming identity changes on drift, so looking up the grant by identity would miss a reversion.
+    row = db.execute("""SELECT replacement,evidence FROM quick_recoveries
+        WHERE account=? AND source=? AND json_extract(evidence,'$.attempt')=?
+        AND json_extract(evidence,'$.reviewed_revision') IS NOT NULL""", (*key, job['attempts'])).fetchone()
+    if row:
+        expected = json.loads(row['evidence'])['reviewed_revision'], row['replacement']
+        if (target, identity) != expected or current(db, job) != target:
+            raise RevisionDrift('reviewed technical retry changed')
         return
-    # A reviewed change must still match at reservation, even if X reverted to the old revision.
-    evidence = json.loads(row['evidence'] or '{}')
-    if 'reviewed_revision' in evidence:
-        expected = (evidence['reviewed_revision'], evidence['attempt'], row['replacement'])
-        if (target, job['attempts'], identity) != expected or current(db, job) != target:
-            raise ValueError('reviewed technical retry changed')
-    elif row['revision'] != target:
+    previous = db.execute("""SELECT q.revision FROM quick_retry_failures f JOIN quick_checks q ON q.id=f.check_id
+        WHERE q.account=? AND q.source=? ORDER BY f.created DESC LIMIT 1""", key).fetchone()
+    if previous and previous['revision'] != target:
         raise ValueError('technical retry source revision changed; explicit review required')

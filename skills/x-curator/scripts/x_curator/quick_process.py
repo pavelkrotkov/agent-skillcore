@@ -8,6 +8,9 @@ from .deadlines import until
 from .evidence import bundle
 from .publication import publish
 from .quick_final import output
+from .reviewed_retry import RevisionDrift
+from .revisions import revision
+from .receipts import digest
 
 SEARCH_MODE = native_search.MODE
 
@@ -19,6 +22,9 @@ def research(db, state, client, token):
             check = quick_store.start(db, token, started)
         with until(check['deadline']):
             return run(db, state, client, token, check)
+    except RevisionDrift as exc:
+        quick_retry.fail(db, token, str(exc))
+        return None
     except Exception as exc:
         execution_failure.record(db, state, token, exc)
         reason = 'Quick check inconclusive: ' + type(exc).__name__ + ': ' + str(exc)[:400]
@@ -36,7 +42,10 @@ def run(db, state, client, token, check):
     if check['outcome'] is not None:
         raise ValueError('this revision already has a quick-check disposition')
     selection, evidence = quick_context.capture(db, token, client), bundle(db, token)
-    linked = quick_linked.capture(db, token, evidence['captures'][selection])
+    captured = evidence['captures'][selection]
+    if digest(revision(captured['source']['entry'])) != check['revision']:
+        raise RevisionDrift('captured selection changed after quick-check reservation')
+    linked = quick_linked.capture(db, token, captured)
     if linked is False:
         quick_store.finish(db, token, 'inconclusive', 'Linked source body did not provide usable text evidence.')
         return None
