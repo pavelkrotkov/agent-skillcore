@@ -21,12 +21,13 @@ class ReadWindowTests(WindowCase):
             read = quick_mcp.call(self.db, self.token, 'read', {'source': self.source})
         cite = json.loads(read['content'][0]['text'])['capture']
         slow = quick_sources.source(self.db, self.token, 'https://example.test/slow')
-        self.at = self.start + 79
+        self.at = self.start + 74
         def crosses_cutoff(_url):
-            self.at = self.start + 80
+            self.at = self.start + 75
             raise DeadlineExceeded('synthetic read crosses phase boundary')
-        with patch('x_curator.quick_web.fetch', side_effect=crosses_cutoff):
+        with patch('x_curator.quick_web.fetch', side_effect=crosses_cutoff) as fetch:
             response = quick_mcp.call(self.db, self.token, 'read', {'source': slow})
+        fetch.assert_called_once()
         self.assertTrue(response['isError'])
         self.assertIn('read window', response['content'][0]['text'])
         self.at = self.start + 90

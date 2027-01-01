@@ -17,10 +17,15 @@ def require_phase(db, token, name):
         raise ValueError('tool unavailable in the controller-owned ' + phase + ' phase')
 
 
+def read_deadline(row):
+    # Leave five seconds for the tool receipt to reach the native rollout before cancellation.
+    return min(row['deadline'], row['started'] + 75)
+
+
 @contextmanager
 def window(db, token):
     row = quick_store.active(db, token)
-    limit = row['deadline'] if row.get('policy') else min(row['deadline'], row['started'] + 80)
+    limit = row['deadline'] if row.get('policy') else read_deadline(row)
     if time.time() >= limit:
         raise ValueError(READ_CLOSED)
     try:

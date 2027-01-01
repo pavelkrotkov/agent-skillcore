@@ -14,6 +14,14 @@ class WikiOperatorRecoveryTests(WikiCase):
                 with self.assertRaises(RuntimeError):
                     map_sources(self.db, self.inputs)
 
+    def test_failed_source_cannot_spend_another_fresh_batch(self):
+        current = {self.publication, 'new-a', 'new-b'}
+        self.assertEqual(set(candidates(self.db, current)), current)
+        self.exhaust(1)
+        self.assertEqual(candidates(self.db, current), [self.publication])
+        self.exhaust(2)
+        self.assertEqual(candidates(self.db, current), ['new-a', 'new-b'])
+
     def test_one_grant_preserves_history_and_reenables_real_mapping(self):
         self.exhaust(3)
         history = self.db.execute('SELECT * FROM wiki_runs ORDER BY id').fetchall()

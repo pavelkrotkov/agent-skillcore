@@ -20,7 +20,7 @@ def tools():
 
 
 def execute(db, token, name, arguments):
-    from .quick_window import require_phase
+    from .quick_window import require_phase, window
     require_phase(db, token, name)
     schema = {tool['name']: tool['inputSchema'] for tool in tools()}[name]
     if not set(schema['required']) <= arguments.keys() <= schema['properties'].keys():
@@ -30,7 +30,8 @@ def execute(db, token, name, arguments):
             raise ValueError('Use native web search for this quick check')
         return quick_search.search(db, token, arguments['query'])
     if name == 'read':
-        native_search.register(db, token)
+        with window(db, token):
+            native_search.register(db, token)
         return quick_web.read(db, token, arguments['source'], arguments.get('match', ''))
     quick_packet.validate(arguments['decision'], bundle(db, token))
     from .quick_final import receipt

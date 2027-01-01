@@ -34,6 +34,14 @@ class WorkerIndexTests(DailyCase):
             self.assertEqual(index_pending(self.db, self.root)['state'], 'idle')
         self.assertEqual(self.run_batch(defer_index=True)['attempted'], 0)
 
+    def test_deferred_worker_yields_before_claim_and_shares_with_other_workers(self):
+        before = self.db.execute('SELECT count(*) FROM attempts').fetchone()[0]
+        with lockfile(self.root, '.wiki.lock'):
+            self.assertEqual(self.run_batch(defer_index=True)['attempted'], 0)
+        self.assertEqual(self.db.execute('SELECT count(*) FROM attempts').fetchone()[0], before)
+        with lockfile(self.root, '.checks.lock', shared=True):
+            self.assertEqual(self.run_batch(defer_index=True)['completed'], 1)
+
     def test_busy_wiki_preserves_completed_publication_and_flushes_batch(self):
         with lockfile(self.root, '.wiki.lock'), patch('x_curator.worker.wiki') as render:
             result = self.daily_work()

@@ -3,6 +3,7 @@ from subprocess import SubprocessError
 
 from .batch_queue import claim
 from .command_lock import lockfile
+from .worker_slots import check_slot, slots
 from .queue import enqueue
 from .worker_process import process, summary
 from .provider_health import blocked
@@ -14,11 +15,17 @@ from .wiki import run as wiki
 
 @timed('worker.pass', scope='selected')
 def work(db, state, client, max_items=1, lease_seconds=240, defer_index=False, unspent_only=False):
-    if not 1 <= max_items <= 1000:
-        raise ValueError("work pass must be bounded between 1 and 1000 items")
+    with check_slot(state, defer_index, max_items) as admitted:
+        if not admitted:
+            return dict(state='pending', attempted=0, completed=0, results=[], review_outbox=[],
+                        action='wiki active; check deferred')
+        return dispatch(db, state, client, max_items, lease_seconds, defer_index, unspent_only)
+
+
+def dispatch(db, state, client, max_items, lease_seconds, defer_index, unspent_only):
     enqueue(db)
     results = []
-    for _ in range(max_items):
+    for _ in slots(state, max_items, defer_index):
         dependency = blocked(db)
         if dependency or (job := claim(db, client.account, lease_seconds, unspent_only)) is None:
             break
