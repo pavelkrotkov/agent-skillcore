@@ -8,7 +8,7 @@ def live_dispatch(db, args):
     try:
         if args.command == 'recover':
             from .recovery import grant
-            return grant(db, client.account, args.source, args.reason, args.request_extra)
+            return grant(db, client.account, args.source, args.reason, args.request_extra, args.reviewed_change)
         if args.command == 'supervise':
             from .supervisor import run
             return run(db, args.state, client, args.max_items, args.max_sources, args.seconds)

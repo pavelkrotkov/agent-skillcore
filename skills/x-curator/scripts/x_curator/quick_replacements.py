@@ -34,10 +34,8 @@ def latest(db, account, source, identity):
 
 def replacement(db, job, identity, revision):
     # quick_store.start owns the writer transaction: the link and child row commit together.
-    previous = db.execute('''SELECT q.revision FROM quick_retry_failures f JOIN quick_checks q ON q.id=f.check_id
-        WHERE q.account=? AND q.source=? ORDER BY f.created DESC LIMIT 1''', (job['account'], job['id'])).fetchone()
-    if previous and previous['revision'] != revision:
-        raise ValueError('technical retry source revision changed; explicit review required')
+    from .reviewed_retry import check
+    check(db, job, identity, revision)
     row = db.execute('''SELECT q.id,q.token FROM quick_checks q JOIN quick_retry_failures f ON f.token=q.token
         WHERE q.id=?''', (identity,)).fetchone()
     if row is None:

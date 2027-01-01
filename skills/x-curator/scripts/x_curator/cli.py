@@ -41,6 +41,7 @@ def arguments():
     recovery = commands.add_parser('recover')
     recovery.add_argument('source')
     recovery.add_argument('--reason', required=True)
+    recovery.add_argument('--reviewed-change', nargs=2, metavar=('FAILED_CHECK', 'CURRENT_REVISION'))
     recovery.add_argument('--request-extra', type=int, choices=(0, 20), default=0)
     completion = commands.add_parser('complete-publication')
     completion.add_argument('publication')
