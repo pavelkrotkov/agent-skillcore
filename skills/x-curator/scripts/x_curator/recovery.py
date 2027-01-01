@@ -25,9 +25,8 @@ def request_limit(db, account, source):
     return 40 + extra
 
 
-def grant(db, account, source, reason, request_extra=0):
-    if not reason.strip() or len(reason) > 500 or request_extra not in (0, 20):
-        raise ValueError('concrete recovery reason and zero or twenty extra requests required')
+def grant(db, account, source, reason, request_extra=0, reviewed_change=None):
+    validate(reason, request_extra)
     initialize(db)
     with db:
         db.execute('BEGIN IMMEDIATE')
@@ -35,8 +34,17 @@ def grant(db, account, source, reason, request_extra=0):
         if job is None or job['state'] != 'needs_action' or job['max_attempts'] >= 5:
             raise ValueError('only exhausted unresolved jobs qualify; at most two lifetime recovery grants')
         identity = uuid.uuid4().hex
+        # Commit the revision binding and the attempt grant together or neither.
+        if reviewed_change:
+            from .reviewed_retry import bind
+            bind(db, job, identity, request_extra, *reviewed_change)
         db.execute('INSERT INTO recovery_grants VALUES (?,?,?,?,?,?,?,?)',
                    (identity, account, source, time.time(), reason, job['max_attempts'], job['max_attempts'] + 1, request_extra))
         db.execute("UPDATE jobs SET state='retry',max_attempts=max_attempts+1,next_at=0,action=? WHERE account=? AND id=?",
                    ('operator recovery: ' + reason, account, source))
     return {'state': 'checkpoint', 'grant': identity, 'source': source}
+
+
+def validate(reason, request_extra):
+    if not reason.strip() or len(reason) > 500 or request_extra not in (0, 20):
+        raise ValueError('concrete recovery reason and zero or twenty extra requests required')
