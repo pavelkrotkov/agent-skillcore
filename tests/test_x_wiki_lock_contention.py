@@ -39,6 +39,15 @@ class WikiLockContentionTests(CollectionCase):
             with lockfile(self.root, '.wiki.lock'):
                 pass
 
+    def test_active_check_delays_index_before_database_work_until_cycle_deadline(self):
+        from x_curator.command_lock import check_slot
+        with check_slot(self.root, True) as admitted, patch('x_curator.wiki.wiki_checkpoint.restore') as initial:
+            self.assertTrue(admitted)
+            result = self.cycle()
+            initial.assert_not_called()
+            self.assertIn('DeadlineExceeded', result['action'])
+        self.assertEqual(self.cycle()['state'], 'checkpoint')
+
     def test_organizer_remains_exclusive_while_supervisor_owns_lock(self):
         original = cycle_stages.organize
         def organize(*args):

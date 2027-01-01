@@ -30,7 +30,6 @@ def execute(db, token, name, arguments):
             raise ValueError('Use native web search for this quick check')
         return quick_search.search(db, token, arguments['query'])
     if name == 'read':
-        native_search.register(db, token)
         return quick_web.read(db, token, arguments['source'], arguments.get('match', ''))
     quick_packet.validate(arguments['decision'], bundle(db, token))
     from .quick_final import receipt

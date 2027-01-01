@@ -1,4 +1,5 @@
 """Bounded organization is independent of deterministic wiki rebuilding."""
+from .command_lock import lockfile
 from .wiki_index_result import report,publish
 from .wiki_mapping import organize
 from .wiki_input_load import Snapshot
@@ -27,7 +28,9 @@ def run(db, root, max_sources=5):
 
 
 def initial(db,root):
-    wiki_store.initialize(db)
+    # Both wiki and zk-refresh hold .wiki.lock against new checks while existing checks finish.
+    with lockfile(root, '.checks.lock', blocking=True):
+        wiki_store.initialize(db)
     try:
         proof_revisions.prepare(db)
         retained=wiki_checkpoint.restore(db,root)
@@ -40,7 +43,10 @@ def initial(db,root):
 def candidates(db, current):
     excluded = {row[0] for row in db.execute("""SELECT publication FROM wiki_sources WHERE run IS NOT NULL OR
         attempts>=3+(SELECT count(*) FROM wiki_recovery_grants WHERE publication=wiki_sources.publication)""")}
-    return sorted(set(current) - excluded)
+    pending = set(current) - excluded
+    attempted = {row[0] for row in db.execute('SELECT publication FROM wiki_sources WHERE attempts>0')}
+    isolated = pending & attempted
+    return [min(isolated)] if isolated else sorted(pending)
 
 
 @timed('wiki.reconciliation', scope='corpus')
