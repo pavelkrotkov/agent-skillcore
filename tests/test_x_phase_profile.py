@@ -20,7 +20,7 @@ class PhaseProfileTests(PhaseCase):
         settings = dict(args[i + 1].split('=', 1) for i, arg in enumerate(args) if arg == '-c')
         self.assertEqual(settings['web_search'], '"disabled"')
         self.assertEqual(json.loads(settings['mcp_servers.curator.enabled_tools']), ['validate'])
-        self.assertEqual(args[args.index('--model') + 1], 'gpt-5.6-sol')
+        self.assertEqual(args[args.index('--model') + 1], 'gpt-6.2-sol')
         self.assertEqual(settings['model_reasoning_effort'], '"high"')
         self.assertEqual(settings['forced_login_method'], '"chatgpt"')
         self.assertIn('--output-schema', args)

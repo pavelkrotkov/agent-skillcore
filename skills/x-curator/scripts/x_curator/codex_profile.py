@@ -5,7 +5,8 @@ import os
 from .worker_errors import WorkerFailure
 from .deadlines import DeadlineExceeded
 
-MODEL = "gpt-5.6-sol"
+MODEL = "gpt-6.2-sol"
+UNSUPPORTED = f"ChatGPT does not support {MODEL}. Model work paused until the route changes."
 
 
 def execution_timeout(request):

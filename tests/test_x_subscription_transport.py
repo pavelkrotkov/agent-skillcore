@@ -21,5 +21,5 @@ class SubscriptionTransportTests(unittest.TestCase):
                 self.assertEqual(settings['model_providers.openai_https.supports_websockets'], 'false')
                 self.assertEqual(settings['web_search'], '"' + search + '"')
                 self.assertEqual(settings['model_reasoning_effort'], '"high"')
-                self.assertEqual(args[args.index('--model') + 1], 'gpt-5.6-sol')
+                self.assertEqual(args[args.index('--model') + 1], 'gpt-6.2-sol')
                 self.assertFalse(any(key.endswith(('env_key', 'bearer_token')) for key in settings))

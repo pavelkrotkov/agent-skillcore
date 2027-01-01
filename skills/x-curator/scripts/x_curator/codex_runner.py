@@ -38,6 +38,6 @@ def run(db, root, binary, environment, request):
         code = execute(args, rendered.encode(), request, output=output, cwd=root, env=environment, stdout=stdout, stderr=stderr)
     log = output.read_bytes()
     if code:
-        raise WorkerFailure("subscription provider unavailable; inspect private execution receipt", log)
+        raise WorkerFailure.from_exit("subscription provider unavailable; inspect private execution receipt", log)
     model_events.framing(log)
     return model_trace.pack(request, rendered, args, log, model_rollout.read(log, environment))

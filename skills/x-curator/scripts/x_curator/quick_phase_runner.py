@@ -28,7 +28,7 @@ def capture(db, root, binary, environment, request):
                 code = execute(args, rendered.encode(), request, output=path, cwd=root,
                                env=environment, stdout=stdout, stderr=stderr)
         if code:
-            raise WorkerFailure('evidence-phase provider failed', path.read_bytes())
+            raise WorkerFailure.from_exit('evidence-phase provider failed', path.read_bytes())
     except DeadlineExceeded as exc:
         if time.time() >= request['deadline'] or execution_failure.transport_exhausted(path.read_bytes()):
             exc.log = path.read_bytes()

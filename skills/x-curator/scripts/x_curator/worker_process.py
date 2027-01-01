@@ -26,4 +26,5 @@ def process(db, state, client, job):
 
 
 def summary(db, results, dependency):
+    dependency = dependency or provider_health.blocked(db)
     return {"state": "blocked" if dependency else "checkpoint", "completed": sum(r["state"] == "published" for r in results), "attempted": len(results), "results": results, "queue": counts(db), "dependency": dependency}

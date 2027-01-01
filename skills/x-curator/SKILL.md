@@ -57,7 +57,7 @@ private storage and intake. [Historical implementation](references/legacy-fresh.
 and [retired archive workflow](references/legacy-archive.md) exist only for receipt
 interpretation and explicit maintenance; they are not current default instructions.
 
-Use the configured ChatGPT subscription with the reviewed `gpt-5.6-sol` profile
+Use the configured ChatGPT subscription with the reviewed `gpt-6.2-sol` profile
 and high reasoning.
 No provider/model fallback. Keep credentials, source identities, approval routing,
 content, receipts and operational reports outside Git and public issue comments.
