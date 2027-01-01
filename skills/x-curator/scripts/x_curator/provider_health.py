@@ -4,7 +4,7 @@ import uuid
 
 from .receipts import encoded
 from .storage import sha256
-from .codex_profile import MODEL
+from .codex_profile import MODEL, UNSUPPORTED
 
 ROUTE = 'chatgpt-' + MODEL
 
@@ -32,17 +32,21 @@ def current(db):
 
 def blocked(db):
     initialize(db)
-    row = db.execute('SELECT retry_at,action FROM provider_health WHERE route=? AND retry_at>?',
-                     (ROUTE, time.time())).fetchone()
-    return dict(row) if row else None
+    row = db.execute('SELECT retry_at,action FROM provider_health WHERE route=?', (ROUTE,)).fetchone()
+    if row and row['action'] == UNSUPPORTED:
+        return dict(action=UNSUPPORTED, retry_at=None)
+    return dict(row) if row and row['retry_at'] > time.time() else None
 
 
 def suspend(db, action):
     initialize(db)
     now = time.time()
     with db:
-        db.execute('INSERT OR REPLACE INTO provider_health(route,retry_at,action,generation,failed_at) VALUES (?,?,?,?,?)',
-                   (ROUTE, now + 3600, action, uuid.uuid4().hex, now))
+        db.execute('''INSERT INTO provider_health(route,retry_at,action,generation,failed_at)
+            VALUES (?,?,?,?,?) ON CONFLICT(route) DO UPDATE SET retry_at=excluded.retry_at,
+            action=excluded.action,generation=excluded.generation,failed_at=excluded.failed_at
+            WHERE provider_health.action != ?''',
+            (ROUTE, now + 3600, action, uuid.uuid4().hex, now, UNSUPPORTED))
 
 
 def release(db, failure, started, now, log):

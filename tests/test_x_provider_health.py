@@ -30,10 +30,10 @@ class ProviderHealthTests(PublicationCase):
     def test_selected_model_route_does_not_inherit_previous_model_cooldown(self):
         from x_curator import provider_health as health
         from x_curator.codex_profile import MODEL, command
-        with patch.object(health, 'ROUTE', 'chatgpt-gpt-6.1-sol'):
+        with patch.object(health, 'ROUTE', 'chatgpt-gpt-5.6-sol'):
             health.suspend(self.db, 'Previous model at capacity')
             previous = health.current(self.db)
-        self.assertEqual(MODEL, 'gpt-5.6-sol')
+        self.assertEqual(MODEL, 'gpt-6.2-sol')
         self.assertEqual(health.ROUTE, 'chatgpt-' + MODEL)
         self.assertIsNone(health.blocked(self.db))
         self.assertEqual(dict(self.db.execute('SELECT * FROM provider_health').fetchone()), previous)

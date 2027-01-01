@@ -2,6 +2,7 @@
 
 from . import wiki_store, provider_health, execution_failure
 from .codex_runner import runner
+from .codex_profile import MODEL
 from .deadlines import until, DeadlineExceeded
 from .model_events import result
 from .wiki_contract import validate
@@ -48,7 +49,7 @@ def map_sources(db, inputs):
 def invoke(db, identity, role, inputs, call, proposal=None):
     request = model_request('organize' if role == 'proposal' else 'organize_review', inputs, proposal)
     with span(db, 'wiki.organization.' + role, mapping=identity,
-              model='gpt-5.6-sol', provider='ChatGPT', reasoning='high'):
+              model=MODEL, provider='ChatGPT', reasoning='high'):
         try:
             log = call(request)
         except (WorkerFailure, DeadlineExceeded) as exc:
