@@ -1,5 +1,5 @@
 """Budgeted searches and registered, bounded text excerpts; never full-media readers."""
-from . import blobs, native_search, public_http, quick_redirects, quick_sources, quick_window, quick_article_read
+from . import blobs, public_http, quick_redirects, quick_sources, quick_window, quick_article_read
 from .evidence import save_capture
 from .html_evidence import read as html
 from .youtube_urls import require_text
@@ -15,10 +15,6 @@ def fetch(url):
 
 @quick_window.bounded
 def read(db, token, identity, match=''):
-    """Include native URL registration in the read budget.
-    Registration also writes to SQLite and can stall before transport starts.
-    """
-    native_search.register(db, token)
     url = quick_sources.registered(db, token, identity)
     if not isinstance(match, str) or len(match) > 200:
         raise ValueError('match must be a literal string of at most 200 characters')

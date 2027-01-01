@@ -1,5 +1,5 @@
 """Long-running workers use database leases so intake remains available concurrently."""
-from contextlib import contextmanager, ExitStack
+from contextlib import contextmanager
 import fcntl
 
 
@@ -25,15 +25,3 @@ def lockfile(root, name, *, blocking=False, defer=False, shared=False):
             yield False
             return
         yield True
-
-
-@contextmanager
-def check_slot(state, deferred):
-    if not deferred:
-        yield True
-        return
-    with ExitStack() as slot:
-        with lockfile(state, '.wiki.lock', shared=True, defer=True) as available:
-            if available:
-                slot.enter_context(lockfile(state, '.checks.lock', shared=True))
-        yield available

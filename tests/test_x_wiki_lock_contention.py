@@ -40,8 +40,8 @@ class WikiLockContentionTests(CollectionCase):
                 pass
 
     def test_active_check_delays_index_before_database_work_until_cycle_deadline(self):
-        from x_curator.command_lock import check_slot
-        with check_slot(self.root, True) as admitted, patch('x_curator.wiki.wiki_checkpoint.restore') as initial:
+        from x_curator.worker_slots import check_slot
+        with check_slot(self.root, True, 1) as admitted, patch('x_curator.wiki.wiki_checkpoint.restore') as initial:
             self.assertTrue(admitted)
             result = self.cycle()
             initial.assert_not_called()
