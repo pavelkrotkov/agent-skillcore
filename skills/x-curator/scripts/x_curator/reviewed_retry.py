@@ -46,11 +46,14 @@ def check(db, job, identity, target):
     key = job['account'], job['id']
     # The incoming identity changes on drift, so looking up the grant by identity would miss a reversion.
     row = db.execute("""SELECT replacement,evidence FROM quick_recoveries
-        WHERE account=? AND source=? AND json_extract(evidence,'$.attempt')=?
-        AND json_extract(evidence,'$.reviewed_revision') IS NOT NULL""", (*key, job['attempts'])).fetchone()
+        WHERE account=? AND source=? AND json_valid(evidence)
+        AND (json_extract(evidence,'$.attempt')=? OR (replacement=? AND
+            NOT EXISTS (SELECT 1 FROM quick_checks WHERE id=quick_recoveries.replacement)))
+        AND json_extract(evidence,'$.reviewed_revision') IS NOT NULL""", (*key, job['attempts'], identity)).fetchone()
     if row:
-        expected = json.loads(row['evidence'])['reviewed_revision'], row['replacement']
-        if (target, identity) != expected or current(db, job) != target:
+        record = json.loads(row['evidence'])
+        expected = record['reviewed_revision'], row['replacement'], record['attempt']
+        if (target, identity, job["attempts"]) != expected or current(db, job) != target:
             raise RevisionDrift('reviewed technical retry changed')
         return
     previous = db.execute("""SELECT q.revision FROM quick_retry_failures f JOIN quick_checks q ON q.id=f.check_id
