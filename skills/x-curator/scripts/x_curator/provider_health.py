@@ -52,8 +52,8 @@ def suspend(db, action):
 def release(db, failure, started, now, log):
     with db:
         db.execute('BEGIN IMMEDIATE')
-        removed = db.execute('DELETE FROM provider_health WHERE route=? AND generation=?',
-                             (failure['route'], failure['generation'])).rowcount
+        removed = db.execute('DELETE FROM provider_health WHERE route=? AND generation=? AND action != ?',
+                             (failure['route'], failure['generation'], UNSUPPORTED)).rowcount
         if removed:
             db.execute('INSERT INTO provider_recoveries VALUES (?,?,?,?,?,?)',
                        (failure['generation'], encoded(failure).decode(), started, now, log, sha256(log)))

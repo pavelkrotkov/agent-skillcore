@@ -16,7 +16,12 @@ class UnsupportedRouteTests(PublicationCase):
         error = WorkerFailure.from_exit('generic provider error', log)
         self.assertEqual(error.log, log)
         self.assertIn(MODEL, str(error))
-        health.suspend(self.db, str(error))
+        job = dict(self.db.execute('SELECT * FROM jobs').fetchone(), batch='daily')
+        with patch('x_curator.worker.claim', return_value=job), patch('x_curator.quick_process.runner', side_effect=error):
+            first = work(self.db, self.root, Client([]), 1)
+        self.assertEqual((first['state'], first['attempted']), ('blocked', 1))
+        failure = health.current(self.db)
+        self.assertFalse(health.release(self.db, failure, 1, 2, b'concurrent result'))
         health.suspend(self.db, 'late timeout from concurrent worker')
         with patch('x_curator.provider_health.time.time', return_value=10**10):
             result = work(self.db, self.root, Client([]), 1)
